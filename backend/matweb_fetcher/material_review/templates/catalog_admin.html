@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}维护性能字典 · 材料证据库{% endblock %}
+{% macro hidden(action, draft) %}
+<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+{% if draft %}<input type="hidden" name="catalog" value="{{ draft.id }}">{% endif %}
+{% endmacro %}
+{% block body %}
+<h1>维护性能字典</h1>
+<p><a href="{{ url_for('dictionary') }}">查看已发布字典</a> · 当前版本 {{ state.active.id }}</p>
+{% if error %}<section class="error" role="alert">{{ error }}</section>{% endif %}
+{% if state.draft %}
+<p class="panel alert">正在编辑草稿 {{ state.draft.id }}。启用后，规则会应用到所有材料。</p>
+<div class="grid">
+<form class="panel" method="post" id="term-form">
+<h2>中文名和别名</h2>{{ hidden('term', state.draft) }}
+<label>性能编号<input name="property" type="number" min="1" required></label>
+<label>中文名<input name="name_zh" required></label>
+<label>别名（每行一项，保存这份完整列表）<textarea name="aliases"></textarea></label>
+<label>物理量（留空表示未登记）<input name="dimension"></label>
+<label>原因<input name="reason" required></label>
+<button>保存词条草稿</button>
+</form>
+<form class="panel" method="post" id="unit-form">
+<h2>单位换算</h2>{{ hidden('unit', state.draft) }}
+<label>物理量<input name="dimension" required></label>
+<label>原单位（留空表示无单位刻度）<input name="from_unit"></label>
+<label>统一单位（留空删除该项规则）<input name="canonical"></label>
+<div class="grid">
+<label>乘数<input name="factor" inputmode="decimal" value="1"></label>
+<label>加值<input name="offset" inputmode="decimal" value="0"></label>
+</div>
+<label>原因<input name="reason" required></label>
+<button>保存换算草稿</button>
+</form>
+</div>
+<section>
+<h2>重新换算与核对</h2>
+<form method="post">{{ hidden('verify', state.draft) }}<button>重新换算</button></form>
+{% if state.draft.checked %}
+<p>核对了 {{ state.draft.checked.rows }} 条，换算变化 {{ state.draft.checked.changed }} 条，失去换算 {{ state.draft.checked.lost_mapping }} 条。</p>
+<details><summary>查看核对明细</summary><pre>{{ state.draft.checked|pretty }}</pre></details>
+<form method="post">{{ hidden('activate', state.draft) }}
+<label>人工核对结论<input name="reason" required></label><button>整体启用</button>
+</form>
+{% endif %}
+</section>
+{% else %}
+<form class="panel" method="post">
+<h2>创建字典草稿</h2>{{ hidden('draft', none) }}
+<label>草稿原因<input name="reason" required></label><button>创建草稿</button>
+</form>
+{% endif %}
+<section>
+<details><summary>{{ '草稿' if state.draft else '当前' }}换算规则</summary>
+<table><thead><tr><th>物理量</th><th>原单位</th><th>统一单位</th><th>乘数</th><th>加值</th></tr></thead><tbody>
+{% for rule in state.rules %}<tr><td>{{ rule.dimension }}</td><td>{{ rule.from_unit or '无单位刻度' }}</td><td>{{ rule.canonical_unit }}</td><td>{{ rule.factor|numeric }}</td><td>{{ rule.offset_value|numeric }}</td></tr>{% endfor %}
+</tbody></table></details>
+</section>
+{% endblock %}

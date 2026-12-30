@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ record.property.name_zh }} · 证据 v{{ record.version }}{% endblock %}
+{% macro conditions(value) %}
+{% if value.condition_note %}<p>{{ value.condition_note }}</p>{% endif %}
+<ul class="properties">
+{% for condition in value.conditions %}<li>{{ condition.raw }}</li>{% else %}<li class="muted">无结构化条件</li>{% endfor %}
+</ul>
+{% endmacro %}
+{% block body %}
+<p><a href="{{ url_for('material', material_id=record.material.id) }}">{{ record.material.full_name }}</a></p>
+<h1>{{ record.property.name_zh }}</h1>
+<p class="muted">{{ record.property.section }} · {{ record.property.source_name }} · 记录 v{{ record.version }} · 字典 {{ record.catalog }}</p>
+{% if record.version != head.version or record.catalog != head.catalog %}
+<p><a href="{{ url_for('current', observation_id=record.id) }}">打开该记录的最新版本和字典</a></p>
+{% endif %}
+{% if not card.page or card.page.id != record.source.id %}
+<p class="panel alert">这条证据对应历史或待选择的来源页。<a href="{{ url_for('material', material_id=record.material.id) }}">查看材料主页</a></p>
+{% endif %}
+<div class="grid">
+<section>
+<h2>原始值</h2><p class="measure" id="original-value">{{ record.original|measurement }}</p>
+{{ conditions(record.original) }}
+<p><strong>原公制栏</strong> {{ record.source_display.metric }}</p>
+{% if record.source_display.english %}<p><strong>原英制栏</strong> {{ record.source_display.english }} {{ record.source_display.english_condition or '' }}</p>{% endif %}
+<p><strong>原页备注</strong> {{ record.source_display.comment or '未填写' }}</p>
+</section>
+<section>
+<h2>采用值</h2><p class="measure" id="adopted-value">{{ record.adopted|measurement }}</p>
+{% if record.adopted.qualifier %}<p>{{ '典型值' if record.adopted.qualifier == 'typical' else record.adopted.qualifier }}</p>{% endif %}
+{{ conditions(record.adopted) }}
+{% if record.projection.status == 'converted' %}
+<p><strong>统一单位</strong> <span id="normalized-value">{{ record.projection|measurement }}</span></p>
+{% elif record.projection.status == 'unmapped_unit' %}<p>单位待核对，暂不参与排序。</p>{% endif %}
+{% if record.revision %}
+<p><strong>修订依据</strong> {{ record.revision.reason }}</p>
+<p>{{ record.revision.actor }} · <time datetime="{{ record.revision.recorded_at }}">{{ record.revision.recorded_at }}</time></p>
+<p><a href="{{ url_for('evidence', observation_id=record.id, version=record.revision.previous_version, catalog=record.catalog) }}">前一版本 v{{ record.revision.previous_version }}</a>
+{% if record.revision.restored_version is not none %} · 回退至 v{{ record.revision.restored_version }} 的内容{% endif %}</p>
+{% else %}<p>沿用原始记录。</p>{% endif %}
+</section>
+</div>
+<section>
+<h2>原始出处</h2>
+<p>{{ record.source.sample_no or record.source.source_guid or record.source.id }} · 第 {{ record.block.row_no }} 行 · {{ record.source.html_path }}</p>
+<pre>{{ record.block.raw_text }}</pre>
+<p><a href="{{ url_for('original', page_id=record.source.id) }}">下载原始 HTML</a></p>
+<details><summary>校验值和原始 HTML 片段</summary><pre>SHA-256 {{ record.source.sha256 }}</pre><pre>{{ record.block.html_fragment }}</pre></details>
+</section>
+<section id="history">
+<h2>修订历史</h2>
+{% if card.page and card.page.id == record.source.id %}<p><a class="button" href="{{ url_for('edit', observation_id=record.id) }}">编辑当前记录</a></p>{% endif %}
+<ul class="properties">
+{% for item in history %}
+<li><a href="{{ url_for('evidence', observation_id=record.id, version=item.version, catalog=record.catalog) }}">v{{ item.version }}</a>
+ · {{ item.adopted|measurement }} · {{ item.actor }} · {{ item.recorded_at }} · {{ item.reason }}</li>
+{% endfor %}
+<li><a href="{{ url_for('evidence', observation_id=record.id, version=0, catalog=record.catalog) }}">v0 原始记录</a></li>
+</ul>
+</section>
+{% endblock %}

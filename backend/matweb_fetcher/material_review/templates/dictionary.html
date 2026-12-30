@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}性能字典 · 材料证据库{% endblock %}
+{% block body %}
+<h1>性能字典</h1>
+<p>当前版本 {{ catalog.id }} · <a href="{{ url_for('catalog_admin') }}">维护字典和换算规则</a></p>
+<form class="panel" method="get">
+<label>中文名、英文名或别名<input name="q" value="{{ name }}" placeholder="例如 抗拉强度"></label>
+<button>查词</button>
+</form>
+{% if name and terms|length > 1 %}<p class="panel alert">找到 {{ terms|length }} 个候选，请按分区和来源名称核对。</p>{% endif %}
+<section class="scroll">
+<table><thead><tr><th>编号</th><th>名称</th><th>原表分区和名称</th><th>别名</th><th>物理量</th></tr></thead><tbody>
+{% for term in terms %}<tr><td>{{ term.property_id }}</td><td>{{ term.name_zh }}</td><td>{{ term.section_name }}<br>{{ term.source_name }}</td><td>{{ term.aliases|join('、') }}</td><td>{{ term.dimension or '—' }}</td></tr>
+{% else %}<tr><td colspan="5">没有匹配词条。</td></tr>{% endfor %}
+</tbody></table>
+</section>
+{% endblock %}

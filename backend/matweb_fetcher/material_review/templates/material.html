@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ card.full_name }} · 材料证据库{% endblock %}
+{% block body %}
+<div class="meta"><a href="{{ url_for('index') }}">MatWeb</a>　/　{{ card.full_name|page_kind or "材料档案" }}{% if card.page and card.page.sample_no %}　/　<strong>{{ card.page.sample_no }}</strong>{% endif %}</div>
+<h1>{{ card.full_name }}</h1>
+<div class="material-meta">
+  <span>{% if body and body.category %}{{ body.category }}{% endif %}{% if card.grade %}　{{ "原页字段牌号" if card.grade_rule == "explicit" else "标题牌号" if card.grade_rule else "牌号" }} {{ card.grade }}{% endif %}</span>
+  {% if card.page %}<a href="#adopted">查看当前采用值 ↓</a>{% endif %}
+</div>
+{% if pending %}
+<section class="alert">
+<h2>来源更新待核对</h2>
+<p>下列修订仍关联旧来源。请在新旧原文之间核对内容、适用条件和记录依据。</p>
+<ul>
+{% for review, previous in pending %}
+<li><a href="{{ evidence_path(previous) }}">旧证据 {{ previous.property.name_zh }} · {{ previous.adopted|measurement }}</a>
+{% if review.candidate_ids %} · 新来源候选
+{% for candidate in review.candidate_ids %}<a href="{{ url_for('current', observation_id=candidate) }}">记录 {{ candidate }}</a> {% endfor %}
+{% else %} · 新来源暂无同名候选{% endif %}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% if not card.page %}
+<section class="alert">当前来源待选择。{% for page in card.pages %} <a href="{{ url_for('original', page_id=page.id) }}">下载来源 {{ page.id }}</a>{% endfor %}</section>
+{% else %}
+<div class="material-layout">
+<aside><div>
+  <strong>本页目录</strong>
+  {% if body %}{% for name, english, content in body.sections %}<a href="#section-{{ loop.index }}">{{ name }}</a>{% endfor %}{% endif %}
+  <a href="#adopted">当前采用值</a>
+  <a href="{{ url_for('original', page_id=card.page.id) }}">下载原始 HTML ↗</a>
+</div></aside>
+<article>
+<div class="lead"><h2>来源原表</h2>{% if body %}<small>{{ body.sections|length }} 个性能章节 · {{ body.rows }} 条原表记录</small>{% endif %}</div>
+{% if body %}
+  {% if body.notes %}<details><summary>材料说明与关键词</summary>
+    {% for title, content in body.notes %}<h3>{{ title }}</h3>{{ content }}{% endfor %}
+  </details>{% endif %}
+  {% for name, english, content in body.sections %}
+  <section class="source-section" id="section-{{ loop.index }}">
+    <h3>{{ name }}{% if english != name %}<small lang="en">{{ english }}</small>{% endif %}</h3>
+    <div class="scroll source" lang="en">{{ content }}</div>
+  </section>
+  {% else %}<p>当前来源没有性能表。</p>{% endfor %}
+{% else %}
+  <p class="alert">{{ issue }}。可查看下方性能记录或下载原始 HTML。</p>
+  {% if card.description %}<details><summary>材料说明</summary>{% for block in card.description %}<p>{{ block.raw_text }}</p>{% endfor %}</details>{% endif %}
+{% endif %}
+<h2 id="adopted" class="bar">当前采用值</h2>
+<div class="scroll"><table class="values"><thead><tr><th>性能及来源行</th><th>原始值（公制）</th><th>当前采用值</th><th>条件及备注</th><th>证据版本</th></tr></thead><tbody>
+{% for record in records %}
+<tr>
+<th scope="row">{{ record.property.name_zh or record.property.source_name }}
+{% if record.property.name_zh and record.property.name_zh != record.property.source_name %}<small>{{ record.property.source_name }}</small>{% endif %}<small>行 {{ record.block.row_no }}</small></th>
+<td>{{ record.source_display.metric or '—' }}</td>
+<td><strong>{{ record.adopted|measurement }}</strong>{% if record.adopted.qualifier %}<small>{{ '典型值' if record.adopted.qualifier == 'typical' else record.adopted.qualifier }}</small>{% endif %}</td>
+<td>{% for item in record.adopted.conditions %}{{ item.raw }}<br>{% endfor %}{% if record.adopted.condition_note %}{{ record.adopted.condition_note }}<br>{% endif %}{{ record.source_display.comment or '' }}{% if record.source_review_pending %}<strong> 待核对</strong>{% endif %}</td>
+<td><a href="{{ evidence_path(record) }}">v{{ record.version }} ↗</a></td>
+</tr>
+{% else %}<tr><td colspan="5">这份来源没有匹配的性能记录。</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="flow links">
+{% if offset %}<a href="{{ url_for('material', material_id=card.id, offset=[offset-50,0]|max, property_id=property_id, _anchor='adopted') }}">上一页</a>{% endif %}
+{% if more %}<a href="{{ url_for('material', material_id=card.id, offset=offset+50, property_id=property_id, _anchor='adopted') }}">下一页</a>{% endif %}
+<a href="{{ url_for('original', page_id=card.page.id) }}">下载当前原始 HTML</a>
+</div>
+</article></div>
+{% endif %}
+{% endblock %}

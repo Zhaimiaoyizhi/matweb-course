@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}编辑记录 · {{ record.property.name_zh }}{% endblock %}
+{% block body %}
+{% set value = record.adopted %}
+<p><a href="{{ evidence_path(record) }}">查看当前证据</a></p>
+<h1>编辑 {{ record.property.name_zh }}</h1>
+<p>{{ record.material.full_name }} · {{ actor }} · 当前 v{{ record.version }}</p>
+{% if error %}<section class="error" role="alert"><strong>{{ error }}</strong>
+{% if conflict %}<p><a href="{{ url_for('edit', observation_id=record.id) }}">重新载入最新版本</a>后再保存。以下保留本次提交，便于核对。</p>{% endif %}
+</section>{% endif %}
+<form class="panel" method="post">
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<input type="hidden" name="version" value="{{ submitted.get('version', record.version) if submitted else record.version }}">
+<input type="hidden" name="action" value="save">
+<fieldset class="compact" {% if conflict %}disabled{% endif %} style="border:0;padding:0">
+<div class="grid">
+<label>比较符<select name="kind">
+{% for key, label in comparisons %}
+<option value="{{ key }}" {% if key == (submitted.get('kind', value.kind) if submitted else value.kind) %}selected{% endif %}>{{ label }}</option>
+{% endfor %}
+</select></label>
+<label>单位<input name="unit" value="{{ submitted.get('unit', '') if submitted else (value.unit or '') }}"></label>
+<label>单值<input name="value" inputmode="decimal" value="{{ submitted.get('value','') if submitted else value.value|numeric }}"></label>
+<label>下限<input name="lower" inputmode="decimal" value="{{ submitted.get('lower','') if submitted else value.lower|numeric }}"></label>
+<label>上限<input name="upper" inputmode="decimal" value="{{ submitted.get('upper','') if submitted else value.upper|numeric }}"></label>
+<label>值的说明（例如 typical）<input name="qualifier" value="{{ submitted.get('qualifier','') if submitted else (value.qualifier or '') }}"></label>
+</div>
+<label>文本值<input name="text" value="{{ submitted.get('text','') if submitted else (value.text or '') }}"></label>
+<label>条件说明<input name="condition_note" value="{{ submitted.get('condition_note','') if submitted else (value.condition_note or '') }}"></label>
+<label>结构化条件（JSON）<textarea name="conditions" rows="9" required>{{ submitted.get('conditions','') if submitted else value.conditions|pretty }}</textarea></label>
+<label>修订原因<input name="reason" required value="{{ submitted.get('reason','') if submitted and submitted.get('action') == 'save' else '' }}"></label>
+<button>保存新版本</button>
+</fieldset>
+</form>
+{% if record.version > 0 and not conflict %}
+<form class="panel" method="post">
+<h2>回退到早期版本</h2>
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<input type="hidden" name="version" value="{{ record.version }}">
+<input type="hidden" name="action" value="restore">
+<label>回退目标<select name="restore_version">
+{% for version in range(record.version) %}<option value="{{ version }}">v{{ version }}{{ ' 原始记录' if version == 0 else '' }}</option>{% endfor %}
+</select></label>
+<label>回退原因<input name="reason" required></label>
+<button>保存为新版本</button>
+</form>
+{% endif %}
+{% endblock %}

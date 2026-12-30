@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}材料证据库{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='review.css', v='20261203-directory') }}">
+</head>
+<body>
+<header><nav><strong><span class="mark" aria-hidden="true"></span>材料证据库</strong><div class="flow"><a href="{{ url_for('index') }}">材料</a><a href="{{ url_for('dictionary') }}">性能字典</a></div></nav></header>
+<main>{% block body %}{% endblock %}</main>
+</body>
+</html>

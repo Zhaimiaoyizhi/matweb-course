@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}查找材料 · 材料证据库{% endblock %}
+{% macro filters() -%}
+{% for cat in categories %}<input type="hidden" name="category" value="{{ cat }}">{% endfor %}
+{% if missing %}<input type="hidden" name="uncategorized" value="1">{% endif %}
+{%- endmacro %}
+{% macro category_link(facet) -%}
+<a href="{{ url_for('index', q=term or none, category=categories+[facet.label]) }}" title="{{ facet.label }}">
+<span>{{ category_names.get(facet.label,facet.label) }}</span><small>{{ '{:,}'.format(facet.count) }}</small></a>
+{%- endmacro %}
+{% macro page_url(n) -%}
+{{ url_for('index', q=term or none, category=categories, uncategorized=missing or none, page=n) }}
+{%- endmacro %}
+{% block body %}
+<h1>查找材料</h1>
+<form method="get" class="material-search">
+  {{ filters() }}
+  <label for="query">名称、牌号或样本编号</label>
+  <div><input type="search" id="query" name="q" value="{{ term }}" placeholder="输入名称、牌号或样本号"><button>搜索</button></div>
+</form>
+<section class="directory">
+<h2>材料分类目录</h2>
+<div class="crumbs" aria-label="分类路径"><a href="{{ url_for('index', q=term or none) }}">全部材料</a>
+{% for cat in categories %}<span>›</span><a href="{{ url_for('index', q=term or none, category=categories[:loop.index]) }}">{{ category_names.get(cat,cat) }}</a>{% endfor %}
+{% if missing %}<span>›</span>未分类{% endif %}</div>
+{% if not categories and not missing %}
+<p class="facet-hint">一级分类取自 MatWeb 分类页存档。数字为本库匹配的资料页数，同一页可归入多个类。</p>
+<div class="facet-grid" id="directory-roots">
+{% for facet in result.facets if facet.label in directory_roots %}{{ category_link(facet) }}{% endfor %}
+</div>
+{% set others = result.facets|rejectattr('label','in',directory_roots)|list %}
+{% if others or result.uncategorized_count %}
+<details><summary>其他来源标签与缺少标签的资料</summary>
+<div class="facet-grid">{% for facet in others %}{{ category_link(facet) }}{% endfor %}
+{% if result.uncategorized_count %}<a href="{{ url_for('index', q=term or none, uncategorized=1) }}">无来源分类标签<small>{{ '{:,}'.format(result.uncategorized_count) }}</small></a>{% endif %}</div></details>
+{% endif %}
+{% elif categories and result.facets %}
+<p class="facet-hint">继续按资料页 Categories 中的标签顺序筛选。</p>
+<div class="facet-grid">{% for facet in result.facets[:12] %}{{ category_link(facet) }}{% endfor %}</div>
+{% if result.facets|length > 12 %}<details><summary>展开其余 {{ result.facets|length - 12 }} 个标签</summary>
+<div class="facet-grid">{% for facet in result.facets[12:] %}{{ category_link(facet) }}{% endfor %}</div></details>{% endif %}
+{% endif %}</section>
+<div class="result-head">
+<h2>查询结果 <small>共 {{ '{:,}'.format(result.total) }} 条资料</small></h2>
+{% if pages %}
+<form method="get" class="page-jump">{{ filters() }}{% if term %}<input type="hidden" name="q" value="{{ term }}">{% endif %}
+<label for="page">第</label><input id="page" name="page" type="number" min="1" max="{{ pages }}" value="{{ page }}" required aria-label="跳转页码">
+<span> / {{ pages }} 页</span><button>跳转</button></form>
+{% else %}<span>共 0 页</span>{% endif %}</div>
+<div class="scroll"><table><thead><tr><th>资料名称</th><th>牌号 / 其他标识</th><th>样本编号</th></tr></thead><tbody>
+{% for item in result['items'] %}<tr><td><a href="{{ url_for('material', material_id=item.id) }}">{{ item.full_name }}</a>{% if item.full_name|page_kind %} <small>{{ item.full_name|page_kind }}</small>{% endif %}</td>
+<td>{% if item.grade %}<small>{{ "原页字段牌号" if item.grade_rule == "explicit" else "标题牌号" if item.grade_rule else "牌号" }}</small> {{ item.grade }}{% elif item.identifier %}<small>{{ identifier_labels.get(item.identifier_kind, item.identifier_kind) }}</small> {{ item.identifier }}{% else %}<small title="当前解析结果中未匹配到可展示的牌号或标识">——</small>{% endif %}</td>
+<td>{{ item.sample_no or '—' }}</td></tr>
+{% else %}<tr><td colspan="3">没有匹配材料。可以调整关键词，或从上方目录返回上一级。</td></tr>{% endfor %}
+</tbody></table></div>
+{% if pages %}<div class="flow links" aria-label="分页">
+{% if page > 1 %}<a href="{{ page_url(1) }}">首页</a><a href="{{ page_url(page-1) }}">上一页</a>{% endif %}
+<span>第 {{ page }} 页 / 共 {{ pages }} 页</span>
+{% if page < pages %}<a href="{{ page_url(page+1) }}">下一页</a><a href="{{ page_url(pages) }}">末页</a>{% endif %}</div>{% endif %}
+{% endblock %}
